@@ -145,6 +145,18 @@ Version is set via ldflags at build time. Without it, sidecar shows git revision
 `make install` is an unmanaged `go install` into `GOBIN`; it does not alter
 Homebrew links or guarantee which `sidecar` wins PATH precedence.
 
+Releases build with `GOWORK=off` against the `go.mod` pins, so a td fix landed in `~/code/td` reaches a released sidecar only after td is released and the pin is bumped (`GOWORK=off go get github.com/marcus/td@latest`). If `go.work`-based commands fail on a stale `go` directive, `go work edit -go <toolchain version>` fixes it locally.
+
+## Test isolation
+
+- `internal/plugins/workspace` tests create real tmux sessions. The `TestMain` in `tmux_isolation_test.go` unsets `TMUX` and points `TMUX_TMPDIR` at a temp dir so the package gets a private server. Never remove or bypass it, and never add real-tmux tests elsewhere without equivalent isolation (an explicit `-S` socket, as in `internal/tty/control_integration_test.go`): a test using the checkout as its work dir generates a live session's name, and its cleanup kills that session.
+- Run `internal/uiapi` tests with every `SIDECAR_*` variable unset (`unset $(env | grep -o '^SIDECAR[A-Z_]*')`): the `SIDECAR_API_SOCKET_ACTIVATION` that Sidecar shells carry breaks the harness.
+- `tdmonitor` tests use `t.TempDir` and `tdnotes.Init`, never the live repo `.todos` database.
+
+## Shipping to the live UI on aerie
+
+Marcus uses sidecar-ui remotely against aerie's `sidecar api serve` (launchd `com.haplab.sidecar.api`; `sidecar api status` shows the listeners and UI directory) and wants merged changes live. After merging a server change to main: `make install-local`, then `launchctl kickstart -k gui/$(id -u)/com.haplab.sidecar.api`. After merging a UI change in `~/code/sidecar-ui`: `pnpm run install-local` there; the server follows the UI directory per request, so nothing restarts and the user reloads. Then remove the worktree and branch. From aerie itself use `http://127.0.0.1:7861`; the tailnet URL refuses local requests. A deploy never restarts tmux.
+
 ## Tmux compatibility
 
 Sidecar supports tmux 3.4 and newer and continuously tests the manifest roles `minimum` and `latest`. Versions, roles, and official archive checksums live only in `compat/tmux-versions.tsv`; local helpers and the GitHub Actions matrix consume that file. Run `./scripts/test-tmux-compat-manifest.sh`, build a role into an absolute temporary prefix with `./scripts/build-tmux-compat.sh ROLE PREFIX`, and prove it with `./scripts/test-tmux-compatibility.sh ROLE PREFIX/bin/tmux`. The full contract, latest-client/oldest-server skew command, build prerequisites, and future stable upgrade procedure are in `docs/guides/active/tmux-compatibility.md`.
