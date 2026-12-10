@@ -213,6 +213,29 @@ func startTestSession(t *testing.T, name, dir string) {
 		t.Skipf("cannot start a private tmux session: %v: %s", err, out)
 	}
 	t.Cleanup(func() { _ = exec.Command("tmux", "kill-session", "-t", "="+name).Run() })
+	waitTmuxPaneCWD(t, "", name, dir)
+}
+
+// waitTmuxPaneCWD waits briefly for tmux's child pane process to finish chdir(wantDir)
+// after new-session -d returns (on Linux, /proc/<pid>/cwd briefly reflects the server cwd).
+func waitTmuxPaneCWD(t *testing.T, socket, session, wantDir string) {
+	t.Helper()
+	want := canonicalOpenPath(wantDir)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		args := []string{"display-message", "-p", "-t", "=" + session, "#{pane_current_path}"}
+		if socket != "" {
+			args = append([]string{"-S", socket}, args...)
+		}
+		out, err := exec.Command("tmux", args...).Output()
+		if err == nil && canonicalOpenPath(strings.TrimSpace(string(out))) == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func runPrune(t *testing.T, args ...string) (pruneSessionsDocument, int) {

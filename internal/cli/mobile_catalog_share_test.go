@@ -335,6 +335,7 @@ func warmCatalogAfter(t *testing.T, managedShell bool, change func(warmFixture))
 		}
 	}
 	tmux("new-session", "-d", "-s", session, "-c", root, "-x", "80", "-y", "24", "sleep 120")
+	waitTmuxPaneCWD(t, socket, session, root)
 	if err := os.MkdirAll(filepath.Dir(config.ConfigPath()), 0o700); err != nil {
 		t.Fatal(err)
 	}

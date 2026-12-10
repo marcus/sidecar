@@ -140,6 +140,7 @@ func TestImplicitCallerRealPaneAllowsCDWithoutRebindingProject(t *testing.T) {
 	if err != nil || !strings.HasPrefix(strings.TrimSpace(string(out)), "%") {
 		t.Fatalf("private shell: %s: %v", out, err)
 	}
+	waitTmuxPaneCWD(t, socket, session, b)
 	t.Setenv("TMUX", socket+",1,0")
 	t.Setenv("TMUX_PANE", strings.TrimSpace(string(out)))
 	t.Setenv(shellstate.SessionEnv, session)
