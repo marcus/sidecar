@@ -196,9 +196,21 @@ func TestReadOrphanSessionPreservesLiteralCarriageReturnLive(t *testing.T) {
 				t.Fatalf("start private session: %v: %s", err, out)
 			}
 			t.Cleanup(func() { _ = exec.Command("tmux", "kill-session", "-t", "="+name).Run() })
-			state, err := readOrphanSession(t.Context(), name)
-			if err != nil || len(state.PanePaths) != 1 || CanonicalWorkPath(state.PanePaths[0]) != CanonicalWorkPath(live) || PaneDirectoryMissing(state.PanePaths[0]) {
-				t.Fatalf("live cwd did not survive tmux evidence parsing: %+v, %v", state, err)
+			// On Linux, tmux new-session -d returns before the child pane finishes
+			// chdir(live), so #{pane_current_path} can briefly show the server cwd.
+			wantLive := CanonicalWorkPath(live)
+			deadline := time.Now().Add(2 * time.Second)
+			var state orphanSessionState
+			var err error
+			for {
+				state, err = readOrphanSession(t.Context(), name)
+				if err == nil && len(state.PanePaths) == 1 && CanonicalWorkPath(state.PanePaths[0]) == wantLive && !PaneDirectoryMissing(state.PanePaths[0]) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("live cwd did not survive tmux evidence parsing: %+v, %v", state, err)
+				}
+				time.Sleep(20 * time.Millisecond)
 			}
 		})
 	}
