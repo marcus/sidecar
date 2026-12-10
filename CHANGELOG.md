@@ -2,6 +2,12 @@
 
 All notable changes to sidecar are documented here.
 
+## [v1.18.0] - 2026-12-09
+
+### Features
+
+- **Upgraded embedded `td` monitor and engine to [`v0.71.1`](https://github.com/marcus/td/releases/tag/v0.71.1) (from `v0.66.0`).** Brings the new `.` quick task action menu, `!` quick rejection with reason prompt, `z` single-panel zoom toggle, Needs Rework parity across list/search/board views, idle-tick refresh skipping to eliminate 2s monitor CPU spikes, `GIT_OPTIONAL_LOCKS=0` on read-only git queries, `td delegate` / `td verify` / per-agent work sessions, ingress secret scrubbing, bare issue ID normalization, handoff base64 decoding fixes, and `NULL` points defense in stats.
+
 ## [v1.17.1] - 2026-10-08
 
 ### Bug Fixes
