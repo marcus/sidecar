@@ -210,7 +210,7 @@ func (h *directHarness) client() *http.Client {
 	h.fake.mu.Unlock()
 	address := h.addr()
 	return &http.Client{Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{RootCAs: pool, ServerName: testTailnetHost},
+		TLSClientConfig: &tls.Config{RootCAs: pool, ServerName: testTailnetHost, Time: h.clock.Now},
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", address)
 		}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
