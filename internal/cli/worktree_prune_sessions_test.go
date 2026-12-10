@@ -220,16 +220,33 @@ func startTestSession(t *testing.T, name, dir string) {
 // after new-session -d returns (on Linux, /proc/<pid>/cwd briefly reflects the server cwd).
 func waitTmuxPaneCWD(t *testing.T, socket, session, wantDir string) {
 	t.Helper()
+	waitTmuxPanesCWD(t, socket, session, 1, wantDir)
+}
+
+func waitTmuxPanesCWD(t *testing.T, socket, session string, wantCount int, wantDir string) {
+	t.Helper()
 	want := canonicalOpenPath(wantDir)
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		args := []string{"display-message", "-p", "-t", "=" + session, "#{pane_current_path}"}
+		args := []string{"list-panes", "-t", "=" + session, "-F", "#{pane_current_path}"}
 		if socket != "" {
 			args = append([]string{"-S", socket}, args...)
 		}
 		out, err := exec.Command("tmux", args...).Output()
-		if err == nil && canonicalOpenPath(strings.TrimSpace(string(out))) == want {
-			return
+		if err == nil {
+			lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+			if len(lines) >= wantCount {
+				allMatch := true
+				for _, line := range lines {
+					if canonicalOpenPath(strings.TrimSpace(line)) != want {
+						allMatch = false
+						break
+					}
+				}
+				if allMatch {
+					return
+				}
+			}
 		}
 		if time.Now().After(deadline) {
 			return

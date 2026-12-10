@@ -290,8 +290,8 @@ func TestSharedCatalogReauthorizesEveryRequest(t *testing.T) {
 
 // warmFixture is what a change in warmCatalogAfter may act on.
 type warmFixture struct {
-	state, root, session string
-	tmux                 func(args ...string)
+	state, root, session, socket string
+	tmux                         func(args ...string)
 }
 
 // warmCatalogAfterSplit is warmCatalogAfter with the row's only pane split.
@@ -299,6 +299,7 @@ func warmCatalogAfterSplit(t *testing.T, managedShell bool) (warm, fresh mobilep
 	t.Helper()
 	return warmCatalogAfter(t, managedShell, func(f warmFixture) {
 		f.tmux("split-window", "-d", "-t", f.session, "-c", f.root, "sleep 120")
+		waitTmuxPanesCWD(t, f.socket, f.session, 2, f.root)
 	})
 }
 
@@ -372,7 +373,7 @@ func warmCatalogAfter(t *testing.T, managedShell bool, change func(warmFixture))
 		t.Fatalf("live one-pane row not ready: %+v", first)
 	}
 	fence := tmuxServerIdentity()
-	change(warmFixture{state: state, root: root, session: session, tmux: tmux})
+	change(warmFixture{state: state, root: root, session: session, socket: socket, tmux: tmux})
 	if tmuxServerIdentity() != fence {
 		t.Fatal("the change moved the server fence; the warm path would not be exercised")
 	}
