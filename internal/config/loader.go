@@ -243,6 +243,7 @@ type rawSessionRestoreConfig struct {
 }
 
 type rawWorktreeSetupConfig struct {
+	BaseDir      string   `json:"baseDir"`
 	CopyEnvFiles *bool    `json:"copyEnvFiles"`
 	EnvFiles     []string `json:"envFiles"`
 	RunHook      *bool    `json:"runHook"`
@@ -419,6 +420,7 @@ func mergeConfig(cfg *Config, raw *rawConfig) {
 		cfg.Plugins.Workspace.DirPrefix = *raw.Plugins.Workspace.DirPrefix
 	}
 	if setup := raw.Plugins.Workspace.WorktreeSetup; setup != nil {
+		cfg.Plugins.Workspace.WorktreeSetup.BaseDir = setup.BaseDir
 		if setup.CopyEnvFiles != nil {
 			cfg.Plugins.Workspace.WorktreeSetup.CopyEnvFiles = *setup.CopyEnvFiles
 		}

@@ -64,6 +64,32 @@ func gitOutput(ctx context.Context, dir string, args ...string) (string, error) 
 	return strings.TrimSpace(string(out)), nil
 }
 
+// WorktreeDestination resolves the same layout for branch creation and PR
+// imports. Planning can inspect existing components but must not create them.
+func WorktreeDestination(mainWorktree, baseDir, dirName string) (string, error) {
+	root := filepath.Dir(mainWorktree)
+	if baseDir != "" {
+		if !SafeRelativePath(baseDir) {
+			return "", fmt.Errorf("worktreeSetup.baseDir must be a subdirectory of the main worktree: %q", baseDir)
+		}
+		for part := range strings.SplitSeq(filepath.Clean(baseDir), string(filepath.Separator)) {
+			if strings.EqualFold(part, ".git") {
+				return "", fmt.Errorf("worktreeSetup.baseDir must not use a Git metadata directory: %q", baseDir)
+			}
+		}
+		root = mainWorktree
+	}
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("resolve worktree root: %w", err)
+	}
+	destination := filepath.Join(root, baseDir, dirName)
+	if err := EnsureRealDirectoryPath(root, filepath.Dir(destination), false); err != nil {
+		return "", fmt.Errorf("destination parent is unsafe: %w", err)
+	}
+	return destination, nil
+}
+
 // ResolveWorktreePlan validates names, source identity, destination
 // containment, and configured setup without changing the repository.
 func ResolveWorktreePlan(ctx context.Context, workDir, projectRoot, name, base string, dirPrefix bool, setup config.WorktreeSetupConfig) (*WorktreePlan, error) {
@@ -117,9 +143,9 @@ func ResolveWorktreePlan(ctx context.Context, workDir, projectRoot, name, base s
 			dirName = repo + "-" + slug
 		}
 	}
-	destination := filepath.Join(filepath.Dir(mainWorktree), dirName)
-	if err := EnsureRealDirectoryPath(filepath.Dir(mainWorktree), filepath.Dir(destination), false); err != nil {
-		return nil, fmt.Errorf("destination parent is unsafe: %w", err)
+	destination, err := WorktreeDestination(mainWorktree, setup.BaseDir, dirName)
+	if err != nil {
+		return nil, err
 	}
 	if _, err := os.Lstat(destination); err == nil {
 		return nil, fmt.Errorf("destination path already exists: %s", destination)
@@ -179,6 +205,11 @@ func ExecuteWorktreeWithRunner(ctx context.Context, repoKey string, plan *Worktr
 		return nil, fmt.Errorf("destination path now exists: %s", plan.Path)
 	}
 	allowedRoot := filepath.Dir(plan.MainWorktree)
+	// For nested checkouts, stage on the main checkout's filesystem. Its
+	// parent may be read-only or on the other side of a container mount.
+	if rel, err := filepath.Rel(plan.MainWorktree, plan.Path); err == nil && filepath.IsLocal(rel) {
+		allowedRoot = plan.MainWorktree
+	}
 	parentRel, err := filepath.Rel(allowedRoot, filepath.Dir(plan.Path))
 	if err != nil {
 		return nil, fmt.Errorf("resolve destination parent: %w", err)

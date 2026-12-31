@@ -283,11 +283,15 @@ func (p *Plugin) createWorktree() tea.Cmd {
 	ctx, scope := p.newLifecycleScope(nil)
 	name, base, agentType, skipPerms := p.createFormValues()
 	workDir, projectRoot := p.ctx.WorkDir, p.ctx.ProjectRoot
+	baseDir := p.ctx.Config.WorktreeSetupForProject(projectRoot).BaseDir
 	if base == "" {
 		base = "HEAD"
 	}
 	return func() tea.Msg {
-		path := filepath.Join(filepath.Dir(projectRoot), name)
+		path, err := workspaceops.WorktreeDestination(projectRoot, baseDir, name)
+		if err != nil {
+			return CreateDoneMsg{OperationScope: scope, Err: err}
+		}
 		cmd := exec.CommandContext(ctx, "git", "worktree", "add", "-b", name, path, base)
 		cmd.Dir = workDir
 		if output, err := cmd.CombinedOutput(); err != nil {
@@ -297,7 +301,7 @@ func (p *Plugin) createWorktree() tea.Cmd {
 			ChosenAgentType: agentType, Status: StatusPaused, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 		// Preserve Slice 2's contract: cancellation during post-add discovery
 		// returns the created identity instead of losing the partial result.
-		_, err := gitOutputContext(ctx, workDir, "rev-parse", "--show-toplevel")
+		_, err = gitOutputContext(ctx, workDir, "rev-parse", "--show-toplevel")
 		return CreateDoneMsg{OperationScope: scope, Worktree: wt, AgentType: agentType, SkipPerms: skipPerms, Err: err}
 	}
 }

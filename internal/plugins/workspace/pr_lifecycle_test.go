@@ -65,10 +65,12 @@ printf '%s\n' '[{"number":41,"url":"wrong","id":"wrong","headRefName":"topic","h
 
 func TestImportPRUsesPullRefForSameRepoAndFork(t *testing.T) {
 	for _, tc := range []struct {
-		name, headRepo, owner string
-		collision             bool
+		name, headRepo, owner, baseDir string
+		collision                      bool
 	}{
-		{"same-repo", "base/repo", "base", false}, {"fork", "contributor/repo", "contributor", true},
+		{"same-repo", "base/repo", "base", "", false},
+		{"fork", "contributor/repo", "contributor", "", true},
+		{"nested", "contributor/repo", "contributor", ".worktrees", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -99,7 +101,13 @@ func TestImportPRUsesPullRefForSameRepoAndFork(t *testing.T) {
 			config.SetTestStateDir(filepath.Join(root, "state"))
 			t.Cleanup(config.ResetTestStateDir)
 			p := New()
-			if err := p.Init(&plugin.Context{Epoch: 2, WorkDir: repo, ProjectRoot: repo}); err != nil {
+			var cfg *config.Config
+			if tc.baseDir != "" {
+				cfg = config.Default()
+				cfg.Plugins.Workspace.DirPrefix = false
+				cfg.Plugins.Workspace.WorktreeSetup.BaseDir = tc.baseDir
+			}
+			if err := p.Init(&plugin.Context{Epoch: 2, WorkDir: repo, ProjectRoot: repo, Config: cfg}); err != nil {
 				t.Fatal(err)
 			}
 			pr := PRListItem{Number: 12, NodeID: "node12", Branch: "topic", HeadOID: head, BaseBranch: "main", Repository: "base/repo", URL: "https://github.com/base/repo/pull/12", HeadRepo: ghRepository{NameWithOwner: tc.headRepo}, HeadOwner: ghOwner{Login: tc.owner}}
@@ -109,6 +117,14 @@ func TestImportPRUsesPullRefForSameRepoAndFork(t *testing.T) {
 			}
 			if got := mustGit(t, msg.Worktree.Path, "rev-parse", "HEAD"); got != head {
 				t.Fatalf("imported HEAD = %s, want %s", got, head)
+			}
+			parent := root
+			if tc.baseDir != "" {
+				parent = filepath.Join(repo, tc.baseDir)
+			}
+			want, err := filepath.EvalSymlinks(filepath.Join(parent, msg.Worktree.Branch))
+			if err != nil || msg.Worktree.Path != want {
+				t.Fatalf("imported path = %q, want %q (%v)", msg.Worktree.Path, want, err)
 			}
 			if tc.collision {
 				if msg.Worktree.Branch != "topic-pr-12" {

@@ -7,12 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/marcus/sidecar/internal/projectdir"
+	"github.com/marcus/sidecar/internal/workspaceops"
 )
 
 // fetchPRList runs gh pr list and returns open PRs.
@@ -64,6 +64,7 @@ func (p *Plugin) fetchAndCreateWorktree(pr PRListItem) tea.Cmd {
 	if mainRepoDir == "" {
 		mainRepoDir = workDir
 	}
+	baseDir := p.ctx.Config.WorktreeSetupForProject(mainRepoDir).BaseDir
 
 	return func() tea.Msg {
 		if pr.Number <= 0 || pr.Repository == "" || pr.Branch == "" || pr.BaseBranch == "" || pr.HeadOID == "" {
@@ -114,7 +115,10 @@ func (p *Plugin) fetchAndCreateWorktree(pr PRListItem) tea.Cmd {
 				return FetchPRDoneMsg{OperationScope: scope, Err: err}
 			}
 		}
-		wtPath := filepath.Join(filepath.Dir(mainRepoDir), dirName)
+		wtPath, err := workspaceops.WorktreeDestination(mainRepoDir, baseDir, dirName)
+		if err != nil {
+			return FetchPRDoneMsg{OperationScope: scope, Err: err}
+		}
 		newWorktree := func(baseBranch string) *Worktree {
 			wt := &Worktree{
 				Name: dirName, Path: wtPath, Branch: localBranch, BaseBranch: baseBranch,

@@ -5,6 +5,14 @@ commit before it changes the repository. The confirmation shows the source ref a
 OID, source worktree, destination path, branch, task, remote policy, and every setup
 artifact Sidecar found. Worktree creation does not push a remote branch.
 
+## Choosing a worktree directory
+
+By default, Sidecar places new worktrees next to the main checkout. If the checkout is mounted at `/workspace` and you cannot write to `/`, set `plugins.workspace.worktreeSetup.baseDir` to `.worktrees` in `~/.config/sidecar/config.json`. New worktrees and imported pull requests then go under `/workspace/.worktrees/`. Add `/.worktrees/` to the main checkout's `.gitignore` or `.git/info/exclude` so Git ignores the nested checkouts.
+
+Use a subdirectory relative to the main checkout, even when starting in a linked worktree. Leave `baseDir` empty to keep the sibling layout. The `dirPrefix` option still controls the directory name. Run `sidecar create worktree --plan my-feature` to preview the destination without creating anything. Changing the setting leaves existing worktrees in place.
+
+## Setup policy
+
 Environment copying and the setup hook are selected in that confirmation. Defaults
 live under `plugins.workspace.worktreeSetup` in `~/.config/sidecar/config.json`:
 

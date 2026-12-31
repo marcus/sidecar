@@ -419,9 +419,10 @@ const (
 	ResumeAgentsAuto = "auto"
 )
 
-// WorktreeSetupConfig configures the optional setup phase after git creates a
-// worktree. Paths are relative to the canonical main worktree.
+// WorktreeSetupConfig controls placement and setup relative to the main worktree.
 type WorktreeSetupConfig struct {
+	// BaseDir is a subdirectory for new worktrees. Empty keeps them as siblings.
+	BaseDir      string   `json:"baseDir,omitempty"`
 	CopyEnvFiles bool     `json:"copyEnvFiles"`
 	EnvFiles     []string `json:"envFiles,omitempty"`
 	RunHook      bool     `json:"runHook"`
