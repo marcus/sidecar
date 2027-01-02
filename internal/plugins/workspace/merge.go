@@ -14,6 +14,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/marcus/sidecar/internal/clip"
+	"github.com/marcus/sidecar/internal/issueview"
 	appmsg "github.com/marcus/sidecar/internal/msg"
 	"github.com/marcus/sidecar/internal/plugins/gitstatus"
 )
@@ -609,6 +610,13 @@ func (p *Plugin) generatePRDescription(wt *Worktree, targetBranch string, useAge
 	wtName := wt.Name
 	wtPath := wt.Path
 	branch := wt.Branch
+	taskID := wt.TaskID
+	taskTitle := wt.TaskTitle
+	titleTemplate, bodyTemplate := "", ""
+	if p.ctx != nil && p.ctx.Config != nil {
+		titleTemplate = p.ctx.Config.Plugins.Workspace.PRTitleTemplate
+		bodyTemplate = p.ctx.Config.Plugins.Workspace.PRBodyTemplate
+	}
 
 	// Create context with cancel outside the closure so we can store the cancel func
 	// in mergeState. This allows cancelMergeWorkflow to kill the agent subprocess.
@@ -627,8 +635,17 @@ func (p *Plugin) generatePRDescription(wt *Worktree, targetBranch string, useAge
 		// Gather git context
 		commitLog := getCommitLogForPRContext(ctx, wtPath, targetBranch)
 		diffStat := getDiffStatForPRContext(ctx, wtPath, targetBranch)
+		if taskID != "" &&
+			(strings.Contains(titleTemplate, "{task_title}") || strings.Contains(bodyTemplate, "{task_title}")) {
+			if data, _, err := issueview.LookupContext(ctx, wtPath, taskID, nil); err == nil && data != nil && data.Title != "" {
+				taskTitle = data.Title
+			}
+		}
+		buildDraft := func() (string, string) {
+			return buildPRDescription(branch, targetBranch, taskID, taskTitle, commitLog, diffStat, titleTemplate, bodyTemplate)
+		}
 		if !useAgent {
-			title, body := buildFallbackPRDescription(branch, commitLog, diffStat)
+			title, body := buildDraft()
 			return PRGenerationDoneMsg{OperationScope: scope, WorkspaceName: wtName, Title: title, Body: body}
 		}
 		diff := getDiffForPRContext(ctx, wtPath, targetBranch)
@@ -637,7 +654,7 @@ func (p *Plugin) generatePRDescription(wt *Worktree, targetBranch string, useAge
 		printArgs, supported := PrintModeArgs[agentType]
 		if !supported || len(printArgs) == 0 {
 			// Fall back to commit-based description
-			title, body := buildFallbackPRDescription(branch, commitLog, diffStat)
+			title, body := buildDraft()
 			return PRGenerationDoneMsg{
 				OperationScope: scope,
 				WorkspaceName:  wtName,
@@ -652,7 +669,7 @@ func (p *Plugin) generatePRDescription(wt *Worktree, targetBranch string, useAge
 		// Get the agent command
 		agentCmd := AgentCommands[agentType]
 		if agentCmd == "" {
-			title, body := buildFallbackPRDescription(branch, commitLog, diffStat)
+			title, body := buildDraft()
 			return PRGenerationDoneMsg{
 				OperationScope: scope,
 				WorkspaceName:  wtName,
@@ -675,7 +692,7 @@ func (p *Plugin) generatePRDescription(wt *Worktree, targetBranch string, useAge
 		err := cmd.Run()
 		if err != nil {
 			// Agent failed — fall back to commit-based description
-			title, body := buildFallbackPRDescription(branch, commitLog, diffStat)
+			title, body := buildDraft()
 			return PRGenerationDoneMsg{
 				OperationScope: scope,
 				WorkspaceName:  wtName,
@@ -687,14 +704,12 @@ func (p *Plugin) generatePRDescription(wt *Worktree, targetBranch string, useAge
 
 		// Parse the agent output for PR title and body
 		title, body := parsePRGenerationOutput(stdout.String())
+		fallbackTitle, fallbackBody := buildDraft()
 		if title == "" {
-			// Use the same branch-name cleaner as buildFallbackPRDescription
-			// rather than the raw branch name (e.g. "shrike/td-2abc-fix-auth-flow"
-			// becomes "shrike td 2abc fix auth flow").
-			title, _ = buildFallbackPRDescription(branch, "", "")
+			title = fallbackTitle
 		}
 		if body == "" {
-			_, body = buildFallbackPRDescription(branch, commitLog, diffStat)
+			body = fallbackBody
 		}
 
 		return PRGenerationDoneMsg{
@@ -803,18 +818,39 @@ func parsePRGenerationOutput(output string) (title, body string) {
 	return title, body
 }
 
-// buildFallbackPRDescription generates a basic PR description from commit messages.
-// Used when the agent doesn't support print mode or generation fails.
-func buildFallbackPRDescription(branch, commitLog, diffStat string) (title, body string) {
-	// Title: clean up branch name (replace separators, collapse whitespace)
+// PRTemplateData holds the placeholders available to PR title/body templates.
+type PRTemplateData struct {
+	Branch    string
+	Base      string
+	TaskID    string
+	TaskTitle string
+	CommitLog string
+	DiffStat  string
+}
+
+// renderPRTemplate expands the simple {placeholder} syntax used by workspace
+// configuration. Unknown placeholders are left untouched.
+func renderPRTemplate(tmpl string, data PRTemplateData) string {
+	return strings.NewReplacer(
+		"{branch}", data.Branch,
+		"{base}", data.Base,
+		"{task_id}", data.TaskID,
+		"{task_title}", data.TaskTitle,
+		"{commits}", data.CommitLog,
+		"{diffstat}", data.DiffStat,
+	).Replace(tmpl)
+}
+
+// buildPRDescription builds the deterministic PR draft, applying configured
+// templates when present. Empty rendered titles/bodies fall back to defaults so
+// a template referencing an unlinked task never leaves the title blank.
+func buildPRDescription(
+	branch, baseBranch, taskID, taskTitle, commitLog, diffStat, titleTemplate, bodyTemplate string,
+) (title, body string) {
 	title = strings.ReplaceAll(branch, "-", " ")
 	title = strings.ReplaceAll(title, "_", " ")
 	title = strings.ReplaceAll(title, "/", " ")
-	// Collapse multiple spaces and trim
-	for strings.Contains(title, "  ") {
-		title = strings.ReplaceAll(title, "  ", " ")
-	}
-	title = strings.TrimSpace(title)
+	title = strings.Join(strings.Fields(title), " ")
 
 	var sb strings.Builder
 	sb.WriteString("## Summary\n\n")
@@ -838,8 +874,34 @@ func buildFallbackPRDescription(branch, commitLog, diffStat string) (title, body
 		sb.WriteString(diffStat)
 		sb.WriteString("\n```\n")
 	}
+	body = sb.String()
 
-	return title, sb.String()
+	data := PRTemplateData{
+		Branch:    branch,
+		Base:      baseBranch,
+		TaskID:    taskID,
+		TaskTitle: taskTitle,
+		CommitLog: commitLog,
+		DiffStat:  diffStat,
+	}
+	if titleTemplate != "" {
+		if rendered := strings.Join(strings.Fields(renderPRTemplate(titleTemplate, data)), " "); rendered != "" {
+			title = rendered
+		}
+	}
+	if bodyTemplate != "" {
+		if rendered := strings.TrimSpace(renderPRTemplate(bodyTemplate, data)); rendered != "" {
+			body = rendered
+		}
+	}
+
+	return title, body
+}
+
+// buildFallbackPRDescription generates a basic PR description from commit messages.
+// Used when the agent doesn't support print mode or generation fails.
+func buildFallbackPRDescription(branch, commitLog, diffStat string) (title, body string) {
+	return buildPRDescription(branch, "", "", "", commitLog, diffStat, "", "")
 }
 
 func getCommitLogForPRContext(ctx context.Context, workdir, baseBranch string) string {

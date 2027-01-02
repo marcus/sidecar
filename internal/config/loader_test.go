@@ -536,6 +536,34 @@ func TestLoadFrom_WorkspaceAutoCreateShell(t *testing.T) {
 	}
 }
 
+func TestLoadFrom_WorkspacePRTemplates(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+
+	content := []byte(`{
+		"plugins": {
+			"workspace": {
+				"prTitleTemplate": "{task_title} ({base})",
+				"prBodyTemplate": "Branch: {branch}\n\n{commits}"
+			}
+		}
+	}`)
+	if err := os.WriteFile(path, content, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := LoadFrom(path)
+	if err != nil {
+		t.Fatalf("LoadFrom failed: %v", err)
+	}
+	if got := cfg.Plugins.Workspace.PRTitleTemplate; got != "{task_title} ({base})" {
+		t.Errorf("PRTitleTemplate = %q", got)
+	}
+	if got := cfg.Plugins.Workspace.PRBodyTemplate; got != "Branch: {branch}\n\n{commits}" {
+		t.Errorf("PRBodyTemplate = %q", got)
+	}
+}
+
 func TestLoadFrom_WorkspaceAutoCreateShellDefaultsOff(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")

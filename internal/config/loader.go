@@ -231,6 +231,8 @@ type rawWorkspaceConfig struct {
 	SidebarDisplay            *rawSidebarDisplayConfig `json:"sidebarDisplay"`
 	WorktreeSetup             *rawWorktreeSetupConfig  `json:"worktreeSetup"`
 	SessionRestore            *rawSessionRestoreConfig `json:"sessionRestore"`
+	PRTitleTemplate           string                   `json:"prTitleTemplate"`
+	PRBodyTemplate            string                   `json:"prBodyTemplate"`
 }
 
 // rawSessionRestoreConfig keeps RecreateShells a pointer so that "absent" is
@@ -484,6 +486,12 @@ func mergeConfig(cfg *Config, raw *rawConfig) {
 	}
 	if raw.Plugins.Workspace.CopyOnSelect != nil {
 		cfg.Plugins.Workspace.CopyOnSelect = *raw.Plugins.Workspace.CopyOnSelect
+	}
+	if raw.Plugins.Workspace.PRTitleTemplate != "" {
+		cfg.Plugins.Workspace.PRTitleTemplate = raw.Plugins.Workspace.PRTitleTemplate
+	}
+	if raw.Plugins.Workspace.PRBodyTemplate != "" {
+		cfg.Plugins.Workspace.PRBodyTemplate = raw.Plugins.Workspace.PRBodyTemplate
 	}
 	if scope := raw.Plugins.Workspace.OverviewWorktreeScope; scope == OverviewWorktreeScopeProject || scope == OverviewWorktreeScopeWorktree {
 		cfg.Plugins.Workspace.OverviewWorktreeScope = scope

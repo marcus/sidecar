@@ -159,6 +159,8 @@ Configure workspace options in `~/.config/sidecar/config.json` or `.sidecar/conf
         "*": "claude"
       },
       "setupScript": ".sidecar/setup-workspace.sh",
+      "prTitleTemplate": "{task_title} ({branch})",
+      "prBodyTemplate": "## Summary\n\n{commits}\n\n## Files Changed\n\n```\n{diffstat}\n```",
       "sessionRestore": {
         "resumeAgents": "ask"
       }
@@ -176,6 +178,8 @@ Configure workspace options in `~/.config/sidecar/config.json` or `.sidecar/conf
 | `defaultAgentType` | string | Default agent selected in creation modal (`claude`, `codex`, etc.) |
 | `agentStart` | object | Startup command prefixes mapped by agent type |
 | `setupScript` | string | Script executed in newly created worktree directories |
+| `prTitleTemplate` | string | Template for the deterministic PR draft title (placeholders: `{branch}`, `{base}`, `{task_id}`, `{task_title}`, `{commits}`, `{diffstat}`) |
+| `prBodyTemplate` | string | Template for the deterministic PR draft body (same placeholders as `prTitleTemplate`) |
 | `sessionRestore.resumeAgents` | string | Agent resume policy on cold restart (`ask`, `always`, `never`) |
 
 ### Per-Worktree Agent Overrides
@@ -187,9 +191,12 @@ To customize agent commands for a specific worktree, create `.sidecar-agent-star
 Press `m` on any workspace to launch the multi-step merge workflow:
 
 1. **Diff Review**: Inspect all changes made on the branch.
-2. **Strategy Selection**: Choose merge commit, squash merge, or rebase.
-3. **PR Creation**: Create a GitHub PR automatically using `gh pr create`.
-4. **Branch Cleanup**: Safely delete local and remote branches and remove the worktree directory.
+2. **Target & Method**: Choose the target branch and either create a pull request or merge directly.
+3. **PR Draft**: Push the branch, then choose **Commit Summary** (deterministic) or **Use Agent** to prepare an editable title and body.
+4. **Review & Create**: Edit the title and body before creating the PR with `gh pr create`.
+5. **Branch Cleanup**: Safely delete local and remote branches and remove the worktree directory.
+
+The **Commit Summary** draft can be customized with `plugins.workspace.prTitleTemplate` and `plugins.workspace.prBodyTemplate`. Supported placeholders are `{branch}`, `{base}`, `{task_id}`, `{task_title}` (the linked TD issue title), `{commits}`, and `{diffstat}`. Unknown placeholders are kept as written, and an empty rendered title or body falls back to the built-in draft.
 
 ## Keyboard Reference
 

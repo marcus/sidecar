@@ -241,6 +241,33 @@ func TestSave_WritesWorkspaceAgentSettings(t *testing.T) {
 	}
 }
 
+func TestSave_WorkspacePRTemplatesRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+
+	SetTestConfigPath(path)
+	defer ResetTestConfigPath()
+
+	cfg := Default()
+	cfg.Plugins.Workspace.PRTitleTemplate = "{task_title}"
+	cfg.Plugins.Workspace.PRBodyTemplate = "## Summary\n{commits}"
+
+	if err := Save(cfg); err != nil {
+		t.Fatalf("Save failed: %v", err)
+	}
+
+	loaded, err := LoadFrom(path)
+	if err != nil {
+		t.Fatalf("LoadFrom failed: %v", err)
+	}
+	if loaded.Plugins.Workspace.PRTitleTemplate != "{task_title}" {
+		t.Errorf("PRTitleTemplate = %q", loaded.Plugins.Workspace.PRTitleTemplate)
+	}
+	if loaded.Plugins.Workspace.PRBodyTemplate != "## Summary\n{commits}" {
+		t.Errorf("PRBodyTemplate = %q", loaded.Plugins.Workspace.PRBodyTemplate)
+	}
+}
+
 func TestSave_WorkspaceAutoCreateShellRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")
