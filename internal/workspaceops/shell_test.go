@@ -138,6 +138,23 @@ func TestManagedShellCommsIdentityReachesFirstProcessAndFuturePanes(t *testing.T
 	}
 }
 
+func TestSlugSessionNameCollapsesNonSlugDirectories(t *testing.T) {
+	cases := map[string]string{
+		"clipman":                          "clipman",
+		"v26 - 28 - Custom Audio Clip App": "v26-28-custom-audio-clip-app",
+		"NameTest":                         "nametest",
+		"Project With Spaces":              "project-with-spaces",
+		"My_Feature":                       "my-feature",
+		"a.b:c/d":                          "a-b-c-d",
+		"--Already--":                      "already",
+	}
+	for input, want := range cases {
+		if got := SlugSessionName(input); got != want {
+			t.Errorf("SlugSessionName(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestShellNamesStayProjectScoped(t *testing.T) {
 	one := []shellstate.Definition{{TmuxName: "sidecar-sh-one-8"}}
 	two := []shellstate.Definition{{TmuxName: "sidecar-sh-two-2"}, {TmuxName: "unrelated-99"}}

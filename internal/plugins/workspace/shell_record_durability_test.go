@@ -470,6 +470,35 @@ func TestShellRecordsSurviveIsolatedTmuxServerDeath(t *testing.T) {
 	}
 }
 
+func TestShellDiscoveryPatternMatchesSlugAndLegacyNames(t *testing.T) {
+	workDir := filepath.Join(t.TempDir(), "v26 - 28 - Custom Audio Clip App")
+	pattern := shellDiscoveryPattern(workDir)
+
+	matched := []string{
+		"sidecar-sh-v26-28-custom-audio-clip-app-5",
+		"sidecar-sh-v26-28-custom-audio-clip-app",
+		"sidecar-sh-v26 - 28 - Custom Audio Clip App-5",
+		"sidecar-sh-v26 - 28 - Custom Audio Clip App",
+	}
+	for _, name := range matched {
+		if !pattern.MatchString(name) {
+			t.Errorf("pattern %s rejected %q", pattern, name)
+		}
+	}
+
+	rejected := []string{
+		"sidecar-sh-v26-28-custom-audio-clip-app-5-extra",
+		"sidecar-sh-v26-28-custom-audio-clip-app-extra",
+		"sidecar-ws-v26-28-custom-audio-clip-app-5",
+		"sidecar-sh-other-5",
+	}
+	for _, name := range rejected {
+		if pattern.MatchString(name) {
+			t.Errorf("pattern %s accepted %q", pattern, name)
+		}
+	}
+}
+
 // startReplacementServer brings a new tmux server up on a socket a kill-server
 // just tore down.
 //
