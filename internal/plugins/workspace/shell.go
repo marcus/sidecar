@@ -259,8 +259,25 @@ type pollShellMsg struct{}
 // pattern rejects belongs to some other working directory (a sibling worktree,
 // say), so our not seeing it is no evidence at all that it died (td-8d18de).
 func shellDiscoveryPattern(workDir string) *regexp.Regexp {
-	basePrefix := shellSessionPrefix + sanitizeName(filepath.Base(workDir))
-	return regexp.MustCompile(`^` + regexp.QuoteMeta(basePrefix) + `(?:-(\d+))?$`)
+	base := filepath.Base(workDir)
+	// ShellNames slugifies the directory. Older sessions only had tmux's
+	// metacharacters replaced. Both have to match, as WorktreeSessionNames
+	// already does for worktrees; for a lowercase slug the two are the same
+	// name (#332).
+	spellings := []string{
+		shellSessionPrefix + workspaceops.SlugSessionName(base),
+		shellSessionPrefix + sanitizeName(base),
+	}
+	var quoted []string
+	seen := map[string]bool{}
+	for _, spelling := range spellings {
+		if spelling == shellSessionPrefix || seen[spelling] {
+			continue
+		}
+		seen[spelling] = true
+		quoted = append(quoted, regexp.QuoteMeta(spelling))
+	}
+	return regexp.MustCompile(`^(?:` + strings.Join(quoted, "|") + `)(?:-(\d+))?$`)
 }
 
 // discoverTmuxSessionNamesForWorkDir lists this instance's shell sessions and

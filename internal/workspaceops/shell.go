@@ -314,7 +314,7 @@ func RestoreManagedShell(projectRoot, sessionName, namespace string) (shellstate
 // ShellNames resolves the next generated display and session names from one
 // project's inventory. It tolerates legacy names while never reusing a suffix.
 func ShellNames(projectRoot string, existing []shellstate.Definition) (displayName, sessionName string) {
-	base := "sidecar-sh-" + sanitizeShellName(filepath.Base(projectRoot))
+	base := "sidecar-sh-" + SlugSessionName(filepath.Base(projectRoot))
 	maxIndex := 0
 	for _, shell := range existing {
 		if shell.TmuxName == base {
@@ -333,7 +333,12 @@ func ShellNames(projectRoot string, existing []shellstate.Definition) (displayNa
 	return fmt.Sprintf("Shell %d", next), fmt.Sprintf("%s-%d", base, next)
 }
 
-func sanitizeShellName(name string) string {
+// SlugSessionName is the spelling ShellNames uses for a tmux session: lower
+// case, with every run of characters that are not a letter or digit collapsed
+// to one hyphen. The project plugin's discovery has to accept it as well as
+// the older spelling, or a directory such as "My Project" creates sessions the
+// sidebar can never see (#332).
+func SlugSessionName(name string) string {
 	name = strings.ToLower(name)
 	var b strings.Builder
 	for _, r := range name {
