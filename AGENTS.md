@@ -1,21 +1,26 @@
 <!-- td-agent-instructions:start -->
-<!-- td-agent-instructions:version=3 -->
+<!-- td-agent-instructions:version=4 -->
 
 ## Working with td
 
-td keeps task context durable across sessions. In a new context, run `td usage --new-session -q` to see current work.
+Start new contexts with `td usage --new-session --compact`.
+Run `td usage -q` for details.
 
-Use your judgment about how much tracking a task needs. For substantive work: `td start <id>`, record progress with `td log`, hand off with `td handoff <id>`, then `td review <id>`.
+Use your judgment about tracking. For substantive work, run
+`td create "title" --start` or `td start <id>`, then `td log "progress"`,
+`td handoff <id> "summary"` and `td review <id>`.
 
-Closing needs a review. Say who did it (default trusted mode; delegated/strict allow only the first):
+Review before closing. Prefer independent review. `delegated` and `strict`
+require it for non-minor work. Reviewers use their own `TD_CONTEXT_ID`
+and run `td approve <id> --reason "..."`.
+Switching sessions cannot make self-review independent.
 
-- independent session: `td approve <id> --reason "..."`
-- a sub-agent: `td approve <id> --reviewed-by "<who>"`
-- you: `td approve <id> --self-review --reason "..."`
+In `trusted` mode (default), implementers can also approve.
 
-Prefer a reviewer with its own `TD_CONTEXT_ID`; never name one who did not review.
+- Credit only actual reviewers with `td approve <id> --reviewed-by "<who>"`.
+- For your own review, use `td approve <id> --self-review --reason "..."`.
 
-Run `td usage` or `td <command> --help`.
+See `td usage` or `td <command> --help`.
 
 <!-- td-agent-instructions:end -->
 

@@ -26,6 +26,30 @@ func TestNew(t *testing.T) {
 	}
 }
 
+func TestSetupAddsVersionedGuidanceOnce(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "AGENTS.md")
+	if err := os.WriteFile(path, []byte("# Project\n\nKeep this rule.\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	setup := NewSetupModel(root, 1)
+	setup.initDB = false
+	for range 2 {
+		if result := setup.performSetup()().(tdsetup.ResultMsg); result.Err != nil {
+			t.Fatal(result.Err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "# Project\n\n"+instructionText+"\nKeep this rule.\n" ||
+		!strings.Contains(instructionText, "<!-- td-agent-instructions:version=") ||
+		!strings.Contains(instructionText, "td usage --new-session --compact") {
+		t.Fatalf("unexpected guidance:\n%s", got)
+	}
+}
+
 // startAndSettle runs the plugin's async monitor build to completion, the way
 // the Bubble Tea loop would: Start() returns a command, and the resulting
 // MonitorReadyMsg is fed back through Update(). Building the monitor is

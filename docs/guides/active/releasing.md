@@ -117,7 +117,7 @@ the activated artifact so the next `sidecar` is that build.
 - **`go.work` / `replace`:** never ship with replace directives; always validate
   with `GOWORK=off`.
 - **Lint:** Go CI runs tests *and* full-codebase `golangci-lint` (linux,
-  `GOWORK=off`, v2.12.2). `make lint` is that same command. `go test` alone
+  `GOWORK=off`, v2.13.1). `make lint` is that same command. `go test` alone
   is not the gate.
 - **Agent integration assets:** a bundled asset's bytes may not change without
   its version constant changing too — authority is granted to a source *at a

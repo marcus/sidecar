@@ -25,7 +25,7 @@ version). Prefer the one-shot command over replaying this checklist by hand.
 **Beware of go.work**: always use `GOWORK=off` when updating dependencies and
 when validating install paths.
 
-Local lint must match CI's golangci-lint **v2.12.2**, or trust CI:
+Local lint must match CI's golangci-lint **v2.13.1**, or trust CI:
 
 ```bash
 gh run list --workflow=go-ci.yml --limit=1
@@ -108,7 +108,7 @@ RELEASE_VERSION=vX.Y.Z make release-tap
 3. **`update-homebrew-tap`** — renders `packaging/homebrew/sidecar.rb.tmpl` and
    pushes `Formula/sidecar.rb` with downgrade/idempotency/race guards
 
-td/nightshift formulas are **not** auto-bumped; edit them by hand when co-releasing.
+Sidecar updates only its own formula. The td release workflow updates the td formula separately.
 
 ## Verify
 

@@ -1,6 +1,7 @@
 package tdmonitor
 
 import (
+	_ "embed"
 	"os"
 	"path/filepath"
 	"strings"
@@ -150,12 +151,10 @@ func (m *SetupModel) View(width, height int) string {
 
 // --- Agent instructions helpers (mirrors td/internal/agent/instructions.go) ---
 
-// instructionText is the mandatory td usage instructions to add to agent files.
-const instructionText = `## MANDATORY: Use td for Task Management
-
-You must run td usage --new-session at conversation start (or after /clear) to see current work.
-Use td usage -q for subsequent reads.
-`
+// Keep this block in sync with the output of td init when updating the td pin.
+//
+//go:embed td-instructions.md
+var instructionText string
 
 // preferredAgentFile returns the best agent file to use for installation.
 func preferredAgentFile(baseDir string) string {

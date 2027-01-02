@@ -100,10 +100,10 @@ github.com/mailru/easyjson v0.7.7 h1:UGYAvKxe3sBsEDzO8ZeWOSlIQfWFlxbzLZe7hwFURr0
 github.com/mailru/easyjson v0.7.7/go.mod h1:xzfreul335JAWq5oZzymOObrkdz5UnU4kGfJJLY9Nlc=
 github.com/makeworld-the-better-one/dither/v2 v2.4.0 h1:Az/dYXiTcwcRSe59Hzw4RI1rSnAZns+1msaCXetrMFE=
 github.com/makeworld-the-better-one/dither/v2 v2.4.0/go.mod h1:VBtN8DXO7SNtyGmLiGA7IsFeKrBkQPze1/iAeM95arc=
-github.com/marcus/tasks v1.19.0 h1:Lf1dogdDTJtS4Gc2R0537OjxOcsNm0a3do/U84MhX7g=
-github.com/marcus/tasks v1.19.0/go.mod h1:g3oWZuevWgfT3a5nuNnaxmamQA+GYMC1UQTZLgXjhBQ=
-github.com/marcus/td v0.71.1 h1:DGBh1CUEFs5XrkaWAfUr4wEN5TfSagbtRWLwNMksYFI=
-github.com/marcus/td v0.71.1/go.mod h1:uMz/IhHl53CJb7fLj/OYsAnbhQDecxm2RKLoJGsZNEM=
+github.com/marcus/tasks v1.29.0 h1:58Wzsp0JXiDeyOe4sCqxbMVw3mXUUO0lz2/3oclEUfw=
+github.com/marcus/tasks v1.29.0/go.mod h1:g3oWZuevWgfT3a5nuNnaxmamQA+GYMC1UQTZLgXjhBQ=
+github.com/marcus/td v0.72.0 h1:e7Ed6kYsRys17uAtw4egVNA7Ln7owuOJCET01zbZhXY=
+github.com/marcus/td v0.72.0/go.mod h1:uMz/IhHl53CJb7fLj/OYsAnbhQDecxm2RKLoJGsZNEM=
 github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
 github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
 github.com/mattn/go-runewidth v0.0.23 h1:7ykA0T0jkPpzSvMS5i9uoNn2Xy3R383f9HDx3RybWcw=
