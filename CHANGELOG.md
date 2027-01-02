@@ -2,6 +2,24 @@
 
 All notable changes to sidecar are documented here.
 
+## [v1.19.0] - 2027-01-01
+
+### td
+
+- **Review or close one issue at a time.** The td tab now acts on the selected issue only. To submit an epic and its open or in-progress descendants together, run `td review <epic> --cascade` with td v0.72.0.
+- **Switching projects now switches td sessions too.** When you start an issue from a linked worktree, td records the branch and checkout you selected in Sidecar.
+- In small terminals, dialogs scroll to the focused field and clicks follow wrapped rows. The board editor keeps your draft if a query preview fails.
+- New projects get the same optional agent instructions as `td init`, including how to start a session and record a review.
+
+### Tasks
+
+- The Projects view keeps an area visible even when all its open tasks belong to projects inside it. Each task appears once, under its project.
+- The agenda, task details and time picker follow your Tasks `time_format` setting.
+
+### Dependencies
+
+- Sidecar now embeds [td v0.72.0](https://github.com/marcus/td/releases/tag/v0.72.0) and [Tasks v1.29.0](https://github.com/marcus/tasks/releases/tag/v1.29.0), up from v0.71.1 and v1.19.0 respectively. Update the standalone `td` command separately for the new CLI features.
+
 ## [v1.18.0] - 2026-12-09
 
 ### Features
