@@ -113,6 +113,8 @@ type saveWorkspaceConfig struct {
 	SidebarDisplay            *SidebarDisplayConfig `json:"sidebarDisplay,omitempty"`
 	WorktreeSetup             WorktreeSetupConfig   `json:"worktreeSetup"`
 	SessionRestore            SessionRestoreConfig  `json:"sessionRestore"`
+	PRTitleTemplate           string                `json:"prTitleTemplate,omitempty"`
+	PRBodyTemplate            string                `json:"prBodyTemplate,omitempty"`
 }
 
 // toSaveConfig converts Config to the JSON-serializable format.
@@ -168,6 +170,8 @@ func toSaveConfig(cfg *Config) saveConfig {
 				WorktreeSetup:             cfg.Plugins.Workspace.WorktreeSetup,
 				SessionRestore:            cfg.Plugins.Workspace.SessionRestore,
 				SidebarDisplay:            &cfg.Plugins.Workspace.SidebarDisplay,
+				PRTitleTemplate:           cfg.Plugins.Workspace.PRTitleTemplate,
+				PRBodyTemplate:            cfg.Plugins.Workspace.PRBodyTemplate,
 			},
 		},
 		Keymap:        cfg.Keymap,

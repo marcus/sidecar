@@ -313,7 +313,11 @@ Config file: `~/.config/sidecar/config.json` (or configure interactively via `,`
     "git-status": { "enabled": true, "refreshInterval": "1s" },
     "td-monitor": { "enabled": true, "refreshInterval": "2s" },
     "file-browser": { "enabled": true },
-    "workspace": { "enabled": true }
+    "workspace": {
+      "enabled": true,
+      "prTitleTemplate": "{task_title} ({branch})",
+      "prBodyTemplate": "## Summary\n\n{commits}\n\n## Files Changed\n\n```\n{diffstat}\n```"
+    }
   },
   "ui": {
     "showClock": true,
@@ -329,6 +333,10 @@ Config file: `~/.config/sidecar/config.json` (or configure interactively via `,`
 `terminalTitle` names the terminal window/tab after the active project — handy when several
 sidecars are open at once. Variables: `{project}`, `{worktree}`, `{plugin}`, `{dir}`; set it
 to `""` to leave the title alone.
+
+`plugins.workspace.prTitleTemplate` and `prBodyTemplate` customize the merge workflow's
+deterministic PR draft. Variables: `{branch}`, `{base}`, `{task_id}`, `{task_title}`,
+`{commits}`, `{diffstat}`. Leave them empty to use the built-in branch title and commit summary.
 
 ## Contributing
 

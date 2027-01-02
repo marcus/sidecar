@@ -1,10 +1,15 @@
 package workspace
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/marcus/sidecar/internal/config"
+	"github.com/marcus/sidecar/internal/plugin"
 )
 
 func TestMergeWorkflowStepString(t *testing.T) {
@@ -386,6 +391,121 @@ func TestBuildFallbackPRDescription(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestBuildPRDescriptionTemplates(t *testing.T) {
+	baseArgs := []string{"feature/login", "main", "td-1a2b", "Fix login flow", "abc123 Add login", " 1 file changed, 2 insertions(+)"}
+
+	t.Run("empty templates keep defaults", func(t *testing.T) {
+		title, body := buildPRDescription(baseArgs[0], baseArgs[1], baseArgs[2], baseArgs[3], baseArgs[4], baseArgs[5], "", "")
+		if title != "feature login" {
+			t.Fatalf("title = %q", title)
+		}
+		if !strings.Contains(body, "## Summary") || !strings.Contains(body, "- abc123 Add login") || !strings.Contains(body, "1 file changed") {
+			t.Fatalf("body = %q", body)
+		}
+	})
+
+	t.Run("expands all placeholders", func(t *testing.T) {
+		title, body := buildPRDescription(baseArgs[0], baseArgs[1], baseArgs[2], baseArgs[3], baseArgs[4], baseArgs[5],
+			"{task_title} [{base}]", "Branch: {branch}\nTask: {task_id}\n\n{commits}\n\n{diffstat}")
+		if title != "Fix login flow [main]" {
+			t.Fatalf("title = %q", title)
+		}
+		wantBody := "Branch: feature/login\nTask: td-1a2b\n\nabc123 Add login\n\n 1 file changed, 2 insertions(+)"
+		if body != wantBody {
+			t.Fatalf("body = %q, want %q", body, wantBody)
+		}
+	})
+
+	t.Run("unknown placeholders are preserved and title whitespace collapses", func(t *testing.T) {
+		title, body := buildPRDescription(baseArgs[0], baseArgs[1], baseArgs[2], baseArgs[3], baseArgs[4], baseArgs[5],
+			"{task_title}\n  {unknown}", "{unknown}\n{commits}")
+		if title != "Fix login flow {unknown}" {
+			t.Fatalf("title = %q", title)
+		}
+		if body != "{unknown}\nabc123 Add login" {
+			t.Fatalf("body = %q", body)
+		}
+	})
+
+	t.Run("empty rendered template falls back to defaults", func(t *testing.T) {
+		title, body := buildPRDescription("feature/login", "main", "", "", "", "", "{task_title}", "{task_id}")
+		if title != "feature login" {
+			t.Fatalf("title = %q", title)
+		}
+		if !strings.Contains(body, "## Summary") {
+			t.Fatalf("body = %q", body)
+		}
+	})
+}
+
+func initTemplateTestRepo(t *testing.T) string {
+	t.Helper()
+	repo := t.TempDir()
+	mustGit(t, repo, "init", "-b", "main")
+	mustGit(t, repo, "config", "user.email", "test@example.com")
+	mustGit(t, repo, "config", "user.name", "Test")
+	mustWrite(t, filepath.Join(repo, "base.txt"), "base\n")
+	mustGit(t, repo, "add", "base.txt")
+	mustGit(t, repo, "commit", "-m", "base")
+	mustGit(t, repo, "checkout", "-b", "feature/login")
+	mustWrite(t, filepath.Join(repo, "login.go"), "package login\n")
+	mustGit(t, repo, "add", "login.go")
+	mustGit(t, repo, "commit", "-m", "Add login flow")
+	return repo
+}
+
+func TestGeneratePRDescriptionUsesConfiguredTemplates(t *testing.T) {
+	repo := initTemplateTestRepo(t)
+	cfg := config.Default()
+	cfg.Plugins.Workspace.PRTitleTemplate = "{task_title} ({base})"
+	cfg.Plugins.Workspace.PRBodyTemplate = "Branch: {branch}\nTask: {task_id}\n\n{commits}\n\n{diffstat}"
+
+	p := New()
+	p.operationCtx = context.Background()
+	p.ctx = &plugin.Context{Config: cfg, WorkDir: repo, ProjectRoot: repo}
+	wt := &Worktree{
+		Name: "login", Path: repo, Branch: "feature/login",
+		TaskID: "td-1a2b", TaskTitle: "Fix login flow",
+	}
+
+	msg := p.generatePRDescription(wt, "main", false)().(PRGenerationDoneMsg)
+	if msg.Err != nil {
+		t.Fatal(msg.Err)
+	}
+	if msg.Title != "Fix login flow (main)" {
+		t.Fatalf("title = %q", msg.Title)
+	}
+	for _, want := range []string{"Branch: feature/login", "Task: td-1a2b", "Add login flow", "login.go"} {
+		if !strings.Contains(msg.Body, want) {
+			t.Fatalf("body missing %q:\n%s", want, msg.Body)
+		}
+	}
+}
+
+func TestGeneratePRDescriptionFetchesLinkedTaskTitleForTemplate(t *testing.T) {
+	stubTd(t)
+	repo := initTemplateTestRepo(t)
+	cfg := config.Default()
+	cfg.Plugins.Workspace.PRTitleTemplate = "{task_title}"
+	cfg.Plugins.Workspace.PRBodyTemplate = "Task {task_id}"
+
+	p := New()
+	p.operationCtx = context.Background()
+	p.ctx = &plugin.Context{Config: cfg, WorkDir: repo, ProjectRoot: repo}
+	wt := &Worktree{Name: "login", Path: repo, Branch: "feature/login", TaskID: "td-1a2b", TaskTitle: "Stale title"}
+
+	msg := p.generatePRDescription(wt, "main", false)().(PRGenerationDoneMsg)
+	if msg.Err != nil {
+		t.Fatal(msg.Err)
+	}
+	if msg.Title != "Issue td-1a2b" {
+		t.Fatalf("title = %q, want fresh fetched task title", msg.Title)
+	}
+	if msg.Body != "Task td-1a2b" {
+		t.Fatalf("body = %q", msg.Body)
 	}
 }
 

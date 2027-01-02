@@ -391,6 +391,13 @@ type WorkspacePluginConfig struct {
 	// SessionRestore controls what happens on the first Sidecar start after the
 	// tmux server that was hosting the managed shells has been replaced.
 	SessionRestore SessionRestoreConfig `json:"sessionRestore"`
+	// PRTitleTemplate and PRBodyTemplate customize the deterministic PR draft
+	// created by the merge workflow's Commit Summary action. Supported
+	// placeholders: {branch}, {base}, {task_id}, {task_title}, {commits},
+	// {diffstat}. Empty templates use the built-in branch title and commit
+	// summary body.
+	PRTitleTemplate string `json:"prTitleTemplate,omitempty"`
+	PRBodyTemplate  string `json:"prBodyTemplate,omitempty"`
 }
 
 // SessionRestoreConfig configures cold restore after a tmux server replacement.
