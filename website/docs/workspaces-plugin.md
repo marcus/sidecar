@@ -172,6 +172,7 @@ Configure workspace options in `~/.config/sidecar/config.json` or `.sidecar/conf
 | Option | Type | Description |
 |--------|------|-------------|
 | `dirPrefix` | bool | Prefix workspace directory with repository name |
+| `worktreeSetup.baseDir` | string | Put new worktrees under a subdirectory of the main checkout, such as `.worktrees`. Ignore that directory in Git. Leave empty to create siblings of the main checkout. |
 | `autoCreateShell` | bool | Automatically create a shell when opening Workspaces if none exist |
 | `defaultAgentType` | string | Default agent selected in creation modal (`claude`, `codex`, etc.) |
 | `agentStart` | object | Startup command prefixes mapped by agent type |

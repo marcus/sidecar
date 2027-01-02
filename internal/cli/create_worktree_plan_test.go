@@ -64,6 +64,38 @@ func planTestRepo(t *testing.T, stateDir string) (repo, cfgPath string) {
 	return repo, cfgPath
 }
 
+func TestCreateWorktreeUsesConfiguredBaseDir(t *testing.T) {
+	_, stateDir := setupIsolatedCLI(t)
+	repo, cfgPath := planTestRepo(t, stateDir)
+	cfg := `{"plugins":{"workspace":{"dirPrefix":false,"worktreeSetup":{"baseDir":".worktrees","runHook":false}}}}`
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(repo, ".worktrees", "feature", "nested")
+	var out, errOut bytes.Buffer
+	if _, code := Run([]string{"-config", cfgPath, "create", "worktree", "--plan", "--json", "feature/nested"}, &out, &errOut); code != 0 {
+		t.Fatalf("plan: %d %s", code, errOut.String())
+	}
+	var plan workspaceops.WorktreePlan
+	if err := json.Unmarshal(out.Bytes(), &plan); err != nil || plan.Path != want {
+		t.Fatalf("plan path = %q, want %q (decode: %v)", plan.Path, want, err)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".worktrees")); !os.IsNotExist(err) {
+		t.Fatalf("planning should not create the base directory: %v", err)
+	}
+	out.Reset()
+	if _, code := Run([]string{"-config", cfgPath, "create", "worktree", "--no-launch", "--json", "--wait", "0", "feature/nested"}, &out, &errOut); code != 0 {
+		t.Fatalf("create: %d %s", code, errOut.String())
+	}
+	var created createWorktreeResult
+	if err := json.Unmarshal(out.Bytes(), &created); err != nil || created.Path != want {
+		t.Fatalf("created path = %q, want %q (decode: %v)", created.Path, want, err)
+	}
+	if got := gitLines(t, want, "rev-parse", "--show-toplevel"); len(got) != 1 || got[0] != want {
+		t.Fatalf("git reports worktree root %q, want %q", got, want)
+	}
+}
+
 func TestCreateWorktreePlanEmitsPlanAndMutatesNothing(t *testing.T) {
 	_, stateDir := setupIsolatedCLI(t)
 	repo, cfgPath := planTestRepo(t, stateDir)

@@ -179,6 +179,54 @@ func TestResolveAndCreateFromEveryRepositoryEntryPoint(t *testing.T) {
 	}
 }
 
+func TestCreateStagesInsideMainForConfiguredBaseDir(t *testing.T) {
+	r := newCreateRepo(t)
+	cfgPath := filepath.Join(r.root, "config.json")
+	mustWrite(t, cfgPath, `{"projects":{"list":[{"path":"`+r.main+`","worktreeSetup":{"baseDir":"dev/trees"}}]}}`)
+	cfg, err := config.LoadFrom(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	plan, err := resolveCreateOperation(ctx, r.linked, r.main, "nested", "main", true, cfg.WorktreeSetupForProject(r.main))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(plan.MainWorktree, "dev", "trees", "staging-nested")
+	if plan.Path != want {
+		t.Fatalf("planned path = %q, want %q", plan.Path, want)
+	}
+	wt, err := addCreatedWorktreeWithRunner(ctx, "repo", plan, func(cmd *exec.Cmd) ([]byte, error) {
+		// The parent of the main worktree may not be writable in a container.
+		staging := cmd.Args[len(cmd.Args)-2]
+		if filepath.Dir(staging) != plan.MainWorktree {
+			t.Fatalf("staging outside main worktree: %s", staging)
+		}
+		return cmd.CombinedOutput()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wt.Path != want || mustGit(t, want, "rev-parse", "HEAD") != plan.SourceOID {
+		t.Fatalf("created worktree = %+v", wt)
+	}
+}
+
+func TestCreateRejectsInvalidWorktreeBaseDir(t *testing.T) {
+	r := newCreateRepo(t)
+	if err := os.Symlink(r.linked, filepath.Join(r.main, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{r.root, "../other", ".", ".git/worktrees", "linked/sub", "README.md"} {
+		t.Run(dir, func(t *testing.T) {
+			setup := config.WorktreeSetupConfig{BaseDir: dir}
+			if _, err := resolveCreateOperation(context.Background(), r.main, r.main, "new-branch", "main", false, setup); err == nil {
+				t.Fatalf("unexpectedly accepted baseDir %q", dir)
+			}
+		})
+	}
+}
+
 func TestResolveCreateRejectsExistingRefAndPath(t *testing.T) {
 	r := newCreateRepo(t)
 	if _, err := resolveCreateOperation(context.Background(), r.main, r.main, "staging", "main", false, config.WorktreeSetupConfig{}); err == nil || !strings.Contains(err.Error(), "already exists") {
